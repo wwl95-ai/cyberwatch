@@ -58,13 +58,27 @@ def digest():
     if p not in collector.LABELS: return jsonify(error="période invalide"), 400
     return jsonify(collector.digest(p, ai=request.args.get("ai") == "1"))
 
+_lastmail = [0]
+
+@app.post("/api/digest/email")
+def digest_email():
+    p = request.args.get("period", "day")
+    if p not in collector.LABELS: return jsonify(ok=False, message="Période invalide"), 400
+    if time.time() - _lastmail[0] < 60: return jsonify(ok=False, message="Patientez 1 minute entre deux envois."), 429
+    _lastmail[0] = time.time()
+    d = collector.digest(p, ai=request.args.get("ai") == "1")
+    lines = [d["text"], ""] + [f"- {x['cve']} [{x['severity']}] CVSS {x['cvss'] if x['cvss'] is not None else 'n/c'} : {(x['title'] or '')[:100]}" for x in d["top"]]
+    res = collector.send_mail(f"CyberWatch - Résumé {d['label']}", "\n".join(lines))
+    return jsonify(ok=res == "ok", message="E-mail envoyé ✅" if res == "ok" else res)
+
 @app.post("/api/collect")
 def collect_now(): return jsonify(run_collect())
 
 @app.post("/api/summarize/<cve>")
 def summarize(cve):
-    t = collector.ai_summary(cve)
-    return (jsonify(summary=t), 200) if t else (jsonify(error="CVE inconnue"), 404)
+    t, err = collector.ai_summary(cve)
+    if t is None and not err: return jsonify(error="CVE inconnue"), 404
+    return jsonify(summary=t, error=err)
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))

@@ -94,11 +94,11 @@ return `<article class=vc style="--s:${s.c};animation-delay:${Math.min(i,12)*40}
 <div class=cve>${E(x.cve)}</div><h3>${E((x.title||'').slice(0,110))}</h3><div class=mu>${E(x.vendor)} ${E(x.product)} · ${E((x.published||'').slice(0,10))}</div>
 <div class=tags>${x.kev?'<span class="tag kev">🚨 Exploitation active</span>':''}${cs.slice(0,2).map(c=>`<span class=tag>${cat(c)[0]} ${E(c)}</span>`).join('')}</div></article>`}).join('')
 ||'<div class=empty><div style="font-size:54px">📡</div><p>Aucune fiche ici pour le moment.<br>Cliquez sur « Collecter maintenant » ou changez de filtre.</p></div>'}
-function openV(i){const x=V[i],s=SEV[x.severity]||SEV.INFORMATION,ia=(x.summary||'').startsWith('[IA]');
+function openV(i,err){const x=V[i],s=SEV[x.severity]||SEV.INFORMATION,ia=(x.summary||'').startsWith('[IA]');
 $('dlg').innerHTML=`<div style="--s:${s.c}"><span class=badge style="background:${s.c}22;color:${s.c}">${s.e} ${E(x.severity)}</span> ${x.kev?'<span class="tag kev">🚨 Exploitation active confirmée (CISA KEV)</span>':''}
 <h3>${E(x.title)}</h3><div class=cve>${E(x.cve)}</div>
 <div class=row2><div><small>Éditeur / produit</small>${E(x.vendor)} ${E(x.product)}</div><div><small>Score CVSS</small>${x.cvss??'non communiqué'}</div><div><small>Publiée</small>${E((x.published||'').slice(0,10))}</div><div><small>Mise à jour</small>${E((x.updated||'').slice(0,10))}</div></div>
-<p>${E(x.summary)}</p>${x.action?`<p class=mu><b>Action recommandée :</b> ${E(x.action)}</p>`:''}
+<p>${E(x.summary)}</p>${err?`<p style="color:#ff6b86">⚠️ Résumé IA impossible : ${E(err)}</p>`:''}${x.action?`<p class=mu><b>Action recommandée :</b> ${E(x.action)}</p>`:''}
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">${ia?'':`<button class=go onclick="ai('${E(x.cve)}',this)">🤖 Résumé IA</button>`}<a class=sm href="${E(x.url)}" target=_blank rel="noopener noreferrer">Source : ${E(x.source)} ↗</a><button class=sm onclick="$('dlg').close()">Fermer</button></div></div>`;$('dlg').showModal()}
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
 async function digest(p,ai){$('dlg').innerHTML='<p>⏳ Préparation du résumé…</p>';if(!$('dlg').open)$('dlg').showModal();
@@ -107,8 +107,10 @@ $('dlg').innerHTML=`<h3>📅 Résumé ${E(d.label)}</h3><div class=tags><span cl
 <p>${E(d.text)}</p>${d.note?`<p class=mu>${E(d.note)}</p>`:''}
 ${d.top_cats.length?`<div class=tags>${d.top_cats.map(c=>`<span class=tag>${cat(c[0])[0]} ${E(c[0])} · ${c[1]}</span>`).join('')}</div>`:''}
 ${d.top.length?'<h3 style="font-size:14px;margin-top:16px">Les plus sévères</h3>'+d.top.slice(0,6).map(x=>`<div class=al><span class=cve>${E(x.cve)}</span> · ${E(x.severity)} · CVSS ${x.cvss??'n/c'} — ${E((x.title||'').slice(0,80))}</div>`).join(''):''}
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">${d.ai||!d.total?'':`<button class=go onclick="digest('${p}',true)">🤖 Rédiger avec l'IA</button>`}<button class=sm onclick="$('dlg').close()">Fermer</button></div>`}
-async function ai(c,b){b.textContent='⏳ Analyse…';await fetch('/api/summarize/'+encodeURIComponent(c),{method:'POST'});const k=V.findIndex(v=>v.cve===c);await load();$('dlg').close();const j=V.findIndex(v=>v.cve===c);if(j>=0)openV(j)}
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">${d.ai||!d.total?'':`<button class=go onclick="digest('${p}',true)">🤖 Rédiger avec l'IA</button>`}<button class=sm onclick="mail('${p}',${d.ai?1:0},this)">📧 M'envoyer par e-mail</button><button class=sm onclick="$('dlg').close()">Fermer</button></div>`}
+async function mail(p,a,b){b.textContent='⏳ Envoi…';let m;try{m=(await (await fetch(`/api/digest/email?period=${p}&ai=${a}`,{method:'POST'})).json()).message}catch(e){m='Erreur réseau'}b.textContent=m}
+async function ai(c,b){b.textContent='⏳ Analyse…';let e='';try{e=(await (await fetch('/api/summarize/'+encodeURIComponent(c),{method:'POST'})).json()).error||''}catch(x){e='Erreur réseau'}
+await load();$('dlg').close();const j=V.findIndex(v=>v.cve===c);if(j>=0)openV(j,e)}
 async function collect(){const b=$('gobtn');b.textContent='⏳ Collecte en cours…';try{await fetch('/api/collect',{method:'POST'})}catch(e){}b.textContent='⚡ Collecter maintenant';cats();stats();load()}
 chips();cats();stats();load();
 </script></body></html>
