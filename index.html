@@ -108,7 +108,11 @@ $('dlg').innerHTML=`<h3>📅 Résumé ${E(d.label)}</h3><div class=tags><span cl
 ${d.top_cats.length?`<div class=tags>${d.top_cats.map(c=>`<span class=tag>${cat(c[0])[0]} ${E(c[0])} · ${c[1]}</span>`).join('')}</div>`:''}
 ${d.top.length?'<h3 style="font-size:14px;margin-top:16px">Les plus sévères</h3>'+d.top.slice(0,6).map(x=>`<div class=al><span class=cve>${E(x.cve)}</span> · ${E(x.severity)} · CVSS ${x.cvss??'n/c'} — ${E((x.title||'').slice(0,80))}</div>`).join(''):''}
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">${d.ai||!d.total?'':`<button class=go onclick="digest('${p}',true)">🤖 Rédiger avec l'IA</button>`}<button class=sm onclick="mail('${p}',${d.ai?1:0},this)">📨 M'envoyer le résumé</button><button class=sm onclick="$('dlg').close()">Fermer</button></div>`}
-async function mail(p,a,b){b.textContent='⏳ Envoi…';let m;try{m=(await (await fetch(`/api/digest/email?period=${p}&ai=${a}`,{method:'POST'})).json()).message}catch(e){m='Erreur réseau'}b.textContent=m}
+async function mail(p,a,b){b.textContent='⏳ Envoi…';const ac=new AbortController(),t=setTimeout(()=>ac.abort(),40000);let m;
+try{const r=await fetch(`/api/digest/email?period=${p}&ai=${a}`,{method:'POST',signal:ac.signal});
+try{m=(await r.json()).message||('Erreur '+r.status)}catch(e){m='Réponse inattendue (HTTP '+r.status+') : mettez à jour app.py sur GitHub.'}}
+catch(e){m=e.name==='AbortError'?'Pas de réponse du serveur (il se réveille ?). Réessayez dans 1 minute.':'Erreur réseau'}
+clearTimeout(t);b.textContent=m}
 async function ai(c,b){b.textContent='⏳ Analyse…';let e='';try{e=(await (await fetch('/api/summarize/'+encodeURIComponent(c),{method:'POST'})).json()).error||''}catch(x){e='Erreur réseau'}
 await load();$('dlg').close();const j=V.findIndex(v=>v.cve===c);if(j>=0)openV(j,e)}
 async function collect(){const b=$('gobtn');b.textContent='⏳ Collecte en cours…';try{await fetch('/api/collect',{method:'POST'})}catch(e){}b.textContent='⚡ Collecter maintenant';cats();stats();load()}

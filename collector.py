@@ -220,7 +220,7 @@ def send_mail(subject, body):
 def send_notify(subject, body):
     """Envoie le résumé sur tous les canaux configurés (Discord et/ou e-mail Resend)."""
     out = []
-    hook = os.environ.get("DISCORD_WEBHOOK_URL")
+    hook = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
     if hook:
         try:
             r = requests.post(hook, json={"content": f"**{subject}**\n{body}"[:1900]}, timeout=15)
