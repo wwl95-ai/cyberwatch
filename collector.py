@@ -85,7 +85,7 @@ def notify(c, v, why):
     c.execute("INSERT INTO alerts(cve,message,created) VALUES(?,?,?)", (v["cve"], msg, datetime.now(timezone.utc).isoformat()))
     hook = os.environ.get("WEBHOOK_URL")
     if hook:
-        try: requests.post(hook, json={"text": msg}, timeout=10)
+        try: requests.post(hook, json={"text": msg, "content": msg}, timeout=10)
         except Exception as e: log.warning("Webhook échoué: %s", e)
 
 def upsert(v):
@@ -216,6 +216,22 @@ def send_mail(subject, body):
         return "ok" if r.status_code < 300 else f"Échec de l'envoi ({r.status_code}) : {r.text[:150]}"
     except Exception as e:
         return f"Échec de l'envoi : {e}"
+
+def send_notify(subject, body):
+    """Envoie le résumé sur tous les canaux configurés (Discord et/ou e-mail Resend)."""
+    out = []
+    hook = os.environ.get("DISCORD_WEBHOOK_URL")
+    if hook:
+        try:
+            r = requests.post(hook, json={"content": f"**{subject}**\n{body}"[:1900]}, timeout=15)
+            out.append("ok" if r.status_code < 300 else f"Échec Discord ({r.status_code}) : vérifiez l'adresse du webhook.")
+        except Exception as e:
+            out.append(f"Échec Discord : {e}")
+    if os.environ.get("RESEND_API_KEY") and os.environ.get("MAIL_TO"):
+        out.append(send_mail(subject, body))
+    if not out: return "Aucun canal configuré : ajoutez DISCORD_WEBHOOK_URL dans Render (Environment)."
+    bad = [x for x in out if x != "ok"]
+    return "ok" if not bad else " / ".join(bad)
 
 def collect():
     init(); recategorize(); res = {}

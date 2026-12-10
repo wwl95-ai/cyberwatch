@@ -68,8 +68,8 @@ def digest_email():
     _lastmail[0] = time.time()
     d = collector.digest(p, ai=request.args.get("ai") == "1")
     lines = [d["text"], ""] + [f"- {x['cve']} [{x['severity']}] CVSS {x['cvss'] if x['cvss'] is not None else 'n/c'} : {(x['title'] or '')[:100]}" for x in d["top"]]
-    res = collector.send_mail(f"CyberWatch - Résumé {d['label']}", "\n".join(lines))
-    return jsonify(ok=res == "ok", message="E-mail envoyé ✅" if res == "ok" else res)
+    res = collector.send_notify(f"CyberWatch - Résumé {d['label']}", "\n".join(lines))
+    return jsonify(ok=res == "ok", message="Résumé envoyé ✅" if res == "ok" else res)
 
 @app.post("/api/collect")
 def collect_now(): return jsonify(run_collect())

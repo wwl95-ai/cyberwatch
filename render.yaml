@@ -8,3 +8,9 @@ services:
     envVars:
       - key: OPENAI_API_KEY
         sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_TO
+        sync: false
+      - key: DISCORD_WEBHOOK_URL
+        sync: false
