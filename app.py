@@ -1,0 +1,58 @@
+"""Site CyberWatch : API JSON + dashboard + collecte planifiée (prêt pour l'hébergement)."""
+import os, threading, time, logging
+from flask import Flask, jsonify, request, send_file
+import collector
+
+app = Flask(__name__)
+collector.init()
+logging.basicConfig(level=logging.INFO)
+_last, _lock = [0], threading.Lock()
+
+def run_collect():
+    with _lock:
+        if time.time() - _last[0] < 300:   # anti-abus : 1 collecte / 5 min max
+            return {"info": "déjà à jour (collecte de moins de 5 min)"}
+        _last[0] = time.time()
+        return collector.collect()
+
+def loop():
+    while True:
+        logging.info("Collecte : %s", run_collect())
+        time.sleep(int(os.environ.get("COLLECT_INTERVAL", 3600)))
+
+threading.Thread(target=loop, daemon=True).start()
+
+@app.get("/")
+def index(): return send_file("index.html")
+
+@app.get("/api/vulns")
+def vulns():
+    q, sql, p = request.args, "SELECT * FROM vulns WHERE 1=1", []
+    if q.get("q"): sql += " AND (cve LIKE ? OR title LIKE ? OR vendor LIKE ? OR product LIKE ?)"; p += [f"%{q['q']}%"] * 4
+    if q.get("severity"): sql += " AND severity=?"; p.append(q["severity"])
+    if q.get("category"): sql += " AND categories LIKE ?"; p.append(f"%{q['category']}%")
+    if q.get("kev") == "1": sql += " AND kev=1"
+    with collector.db() as c:
+        return jsonify([dict(r) for r in c.execute(sql + " ORDER BY published DESC LIMIT 200", p)])
+
+@app.get("/api/stats")
+def stats():
+    with collector.db() as c:
+        one = lambda s: c.execute(s).fetchone()[0]
+        return jsonify(total=one("SELECT COUNT(*) FROM vulns"), kev=one("SELECT COUNT(*) FROM vulns WHERE kev=1"),
+            critical=one("SELECT COUNT(*) FROM vulns WHERE severity='CRITIQUE'"),
+            today=one("SELECT COUNT(*) FROM vulns WHERE first_seen >= date('now')"),
+            by_severity={r[0]: r[1] for r in c.execute("SELECT severity, COUNT(*) FROM vulns GROUP BY 1")},
+            alerts=[dict(r) for r in c.execute("SELECT * FROM alerts ORDER BY id DESC LIMIT 15")])
+
+@app.post("/api/collect")
+def collect_now(): return jsonify(run_collect())
+
+@app.post("/api/summarize/<cve>")
+def summarize(cve):
+    t = collector.ai_summary(cve)
+    return (jsonify(summary=t), 200) if t else (jsonify(error="CVE inconnue"), 404)
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0" if os.environ.get("PORT") else "127.0.0.1", port=port)
