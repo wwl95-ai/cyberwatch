@@ -208,7 +208,17 @@ def digest(period, ai=False):
 
 def send_mail(subject, body):
     """Envoi via l'API HTTP Resend (les ports SMTP sont bloqués sur l'offre gratuite Render)."""
-    key, to = os.environ.get("RESEND_API_KEY"), os.environ.get("MAIL_TO")
+    bk, to = os.environ.get("BREVO_API_KEY", "").strip(), os.environ.get("MAIL_TO", "").strip()
+    if bk:  # Brevo : l'expéditeur doit être validé dans le compte Brevo
+        sender = os.environ.get("BREVO_SENDER", "").strip() or to
+        if not (sender and to): return "E-mail non configuré : variable MAIL_TO manquante."
+        try:
+            r = requests.post("https://api.brevo.com/v3/smtp/email", timeout=20, headers={"api-key": bk, "accept": "application/json"},
+                json={"sender": {"name": "CyberWatch", "email": sender}, "to": [{"email": to}], "subject": subject, "textContent": body})
+            return "ok" if r.status_code < 300 else f"Échec Brevo ({r.status_code}) : {r.text[:150]}"
+        except Exception as e:
+            return f"Échec de l'envoi : {e}"
+    key = os.environ.get("RESEND_API_KEY")
     if not (key and to): return "E-mail non configuré : variables RESEND_API_KEY et MAIL_TO manquantes."
     try:
         r = requests.post("https://api.resend.com/emails", timeout=20, headers={"Authorization": f"Bearer {key}"},
@@ -227,7 +237,7 @@ def send_notify(subject, body):
             out.append("ok" if r.status_code < 300 else f"Échec Discord ({r.status_code}) : vérifiez l'adresse du webhook.")
         except Exception as e:
             out.append(f"Échec Discord : {e}")
-    if os.environ.get("RESEND_API_KEY") and os.environ.get("MAIL_TO"):
+    if (os.environ.get("RESEND_API_KEY") or os.environ.get("BREVO_API_KEY")) and os.environ.get("MAIL_TO"):
         out.append(send_mail(subject, body))
     if not out: return "Aucun canal configuré : ajoutez DISCORD_WEBHOOK_URL dans Render (Environment)."
     bad = [x for x in out if x != "ok"]
