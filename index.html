@@ -50,13 +50,28 @@ h2{font-size:15px;color:var(--mu);font-weight:600;letter-spacing:1.5px;text-tran
 .mu{color:var(--mu);font-size:12.5px}.tags{display:flex;gap:6px;flex-wrap:wrap}
 .tag{font-size:11.5px;padding:2px 9px;border-radius:99px;background:#ffffff0d;color:var(--mu)}
 .kev{background:#ff4d6d22;color:#ff6b86;font-weight:700}
-dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:24px;padding:26px;max-width:680px;width:92%;box-shadow:0 30px 90px #000a}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:24px;padding:0;margin:auto;max-width:700px;width:92%;max-height:88vh;box-shadow:0 30px 90px #000a;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column;animation:pop .22s ease both}
+@keyframes pop{from{opacity:0;transform:scale(.96) translateY(8px)}}
+.db{padding:26px;overflow:auto}.db>:first-child{padding-right:46px}
+.x{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#ffffff10;font-size:15px;line-height:1;display:grid;place-items:center;z-index:2;transition:.15s}
+.x:hover{background:#ff4d6d33;border-color:#ff4d6d}
+.stats4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.st{background:color-mix(in srgb,var(--c) 12%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);border-radius:16px;padding:12px;text-align:center}
+.st b{display:block;font-size:24px;color:var(--c);line-height:1.1}.st span{font-size:11.5px;color:var(--mu)}
+.box{background:#ffffff08;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px 0;white-space:pre-wrap;line-height:1.55}
+.db h4{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--mu);margin:20px 0 8px}
+.rw{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:#ffffff08;border:1px solid var(--line);border-left:4px solid var(--s);border-radius:14px;padding:10px 12px;margin:6px 0}
+.rw .t{font-size:12.5px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rw .sc{font-weight:800;font-size:13px;color:var(--s)}
+.sbox{position:relative;flex:1;min-width:200px}.sbox input{width:100%;padding-right:44px}
+.qx{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:0;background:#ffffff14;font-size:12px}
+.qx[hidden]{display:none}
 dialog::backdrop{background:#000a;backdrop-filter:blur(4px)}
 dialog h3{margin:10px 0}dialog p{margin:10px 0;white-space:pre-wrap}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.row2 div{background:#ffffff08;border-radius:12px;padding:9px 12px;font-size:13px}.row2 small{display:block;color:var(--mu)}
 a{color:var(--ac)}.sm{background:#ffffff10;border:1px solid var(--line);border-radius:99px;padding:8px 16px}
 .empty{grid-column:1/-1;text-align:center;padding:50px 10px;color:var(--mu)}
-@media(max-width:560px){.row2{grid-template-columns:1fr}}
+@media(max-width:560px){.row2{grid-template-columns:1fr}.stats4{grid-template-columns:repeat(2,1fr)}}
 </style></head><body><div class="wrap">
 <header class="hero"><div class="logo"><i>🛰️</i><div><h1>CYBER<span>WATCH</span></h1><div class="sub">Veille mondiale en cybersécurité · sources officielles</div></div></div>
 <button class="go" id="gobtn" onclick="collect()">⚡ Collecter maintenant</button></header>
@@ -65,7 +80,7 @@ a{color:var(--ac)}.sm{background:#ffffff10;border:1px solid var(--line);border-r
 <h2>Catégories métiers</h2><div class="grid cats" id="cats"></div>
 <h2>Vue d'ensemble</h2><div class="grid two"><div class="panel" id="sev"></div><div class="panel" id="alerts"></div></div>
 <h2>Vulnérabilités</h2>
-<div class="bar"><input id="q" placeholder="🔎 Rechercher une CVE, un éditeur, un logiciel…" oninput="clearTimeout(T);T=setTimeout(load,300)"></div>
+<div class="bar"><div class="sbox"><input id="q" type="text" autocomplete="off" placeholder="🔎 Rechercher une CVE, un éditeur, un logiciel…"><button class="qx" id="qx" hidden onclick="clearQ()" aria-label="Effacer">✕</button></div><span class="mu" id="cnt"></span></div>
 <div class="bar" id="chips"></div>
 <div class="grid list" id="list"></div></div>
 <div class=sub id=ver style="text-align:center;margin:30px 0"></div><dialog id="dlg"></dialog>
@@ -87,27 +102,39 @@ $('cats').innerHTML=d.map(x=>`<button class="tile ${S.cat===x.name?'on':''}" sty
 function chips(){const L=[['','Toutes'],...Object.keys(SEV).map(k=>[k,SEV[k].e+' '+k])];
 $('chips').innerHTML=L.map(([k,l])=>`<button class="chip ${S.sev===k&&!S.kev?'on':''}" onclick="S.sev='${k}';S.kev=false;chips();load()">${l}</button>`).join('')+`<button class="chip ${S.kev?'on':''}" onclick="S.kev=!S.kev;chips();load()">🚨 Exploitées</button>`}
 function pick(n){S.cat=S.cat===n?'':n;cats();load();$('list').scrollIntoView({behavior:'smooth',block:'start'})}
-async function load(){const p=new URLSearchParams({q:$('q').value,severity:S.sev,category:S.cat,kev:S.kev?1:0});
-V=await (await fetch('/api/vulns?'+p)).json();
+let AC;
+async function load(){if(AC)AC.abort();const my=AC=new AbortController();
+const p=new URLSearchParams({q:$('q').value.trim(),severity:S.sev,category:S.cat,kev:S.kev?1:0});$('cnt').textContent='⏳ Recherche…';
+let r;try{const res=await fetch('/api/vulns?'+p,{signal:my.signal});if(!res.ok)throw new Error('HTTP '+res.status);r=await res.json();if(!Array.isArray(r))throw new Error('réponse invalide')}
+catch(e){if(e.name==='AbortError')return;$('cnt').textContent='';$('list').innerHTML='<div class=empty><div style="font-size:54px">😴</div><p>Le serveur ne répond pas (il se réveille peut-être).<br>Patientez quelques secondes puis réessayez.</p><button class=go onclick="load()">🔄 Réessayer</button></div>';return}
+V=r;$('cnt').textContent=V.length+' résultat'+(V.length>1?'s':'')+(V.length>=200?' (200 max)':'');
 $('list').innerHTML=V.map((x,i)=>{const s=SEV[x.severity]||SEV.INFORMATION,cs=(x.categories||'Général').split(',').map(t=>t.trim());
 return `<article class=vc style="--s:${s.c};animation-delay:${Math.min(i,12)*40}ms" onclick="openV(${i})"><div class=top><span class=badge>${s.e} ${E(x.severity)}</span><div class=ring style="--p:${(x.cvss||0)*10}"><span>${x.cvss??'–'}</span></div></div>
 <div class=cve>${E(x.cve)}</div><h3>${E((x.title||'').slice(0,110))}</h3><div class=mu>${E(x.vendor)} ${E(x.product)} · ${E((x.published||'').slice(0,10))}</div>
 <div class=tags>${x.kev?'<span class="tag kev">🚨 Exploitation active</span>':''}${cs.slice(0,2).map(c=>`<span class=tag>${cat(c)[0]} ${E(c)}</span>`).join('')}</div></article>`}).join('')
-||'<div class=empty><div style="font-size:54px">📡</div><p>Aucune fiche ici pour le moment.<br>Cliquez sur « Collecter maintenant » ou changez de filtre.</p></div>'}
+||`<div class=empty><div style="font-size:54px">📡</div><p>${($('q').value.trim()||S.cat||S.sev||S.kev)?'Aucun résultat avec ces filtres.':'Aucune fiche pour le moment.<br>Cliquez sur « Collecter maintenant ».'}</p>${($('q').value.trim()||S.cat||S.sev||S.kev)?'<button class=go onclick="resetF()">↺ Réinitialiser les filtres</button>':''}</div>`}
+function clearQ(){$('q').value='';$('qx').hidden=true;load();$('q').focus()}
+function resetF(){S={cat:'',sev:'',kev:false};$('q').value='';$('qx').hidden=true;chips();cats();load()}
+$('q').addEventListener('input',()=>{$('qx').hidden=!$('q').value;clearTimeout(T);T=setTimeout(load,250)});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(T);load()}});
 function openV(i,err){const x=V[i],s=SEV[x.severity]||SEV.INFORMATION,ia=(x.summary||'').startsWith('[IA]');
-$('dlg').innerHTML=`<div style="--s:${s.c}"><span class=badge style="background:${s.c}22;color:${s.c}">${s.e} ${E(x.severity)}</span> ${x.kev?'<span class="tag kev">🚨 Exploitation active confirmée (CISA KEV)</span>':''}
+$('dlg').innerHTML=`<button class=x onclick="$('dlg').close()" aria-label="Fermer">✕</button><div class=db style="--s:${s.c}"><div><span class=badge style="background:${s.c}22;color:${s.c}">${s.e} ${E(x.severity)}</span> ${x.kev?'<span class="tag kev">🚨 Exploitation active confirmée (CISA KEV)</span>':''}</div>
 <h3>${E(x.title)}</h3><div class=cve>${E(x.cve)}</div>
 <div class=row2><div><small>Éditeur / produit</small>${E(x.vendor)} ${E(x.product)}</div><div><small>Score CVSS</small>${x.cvss??'non communiqué'}</div><div><small>Publiée</small>${E((x.published||'').slice(0,10))}</div><div><small>Mise à jour</small>${E((x.updated||'').slice(0,10))}</div></div>
 <p>${E(x.summary)}</p>${err?`<p style="color:#ff6b86">⚠️ Résumé IA impossible : ${E(err)}</p>`:''}${x.action?`<p class=mu><b>Action recommandée :</b> ${E(x.action)}</p>`:''}
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">${ia?'':`<button class=go onclick="ai('${E(x.cve)}',this)">🤖 Résumé IA</button>`}<a class=sm href="${E(x.url)}" target=_blank rel="noopener noreferrer">Source : ${E(x.source)} ↗</a><button class=sm onclick="$('dlg').close()">Fermer</button></div></div>`;$('dlg').showModal()}
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">${ia?'':`<button class=go onclick="ai('${E(x.cve)}',this)">🤖 Résumé IA</button>`}<a class=sm href="${E(x.url)}" target=_blank rel="noopener noreferrer">Source : ${E(x.source)} ↗</a></div></div>`;$('dlg').showModal()}
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
-async function digest(p,ai){$('dlg').innerHTML='<p>⏳ Préparation du résumé…</p>';if(!$('dlg').open)$('dlg').showModal();
-let d;try{d=await (await fetch(`/api/digest?period=${p}&ai=${ai?1:0}`)).json()}catch(e){$('dlg').innerHTML='<p>Erreur de chargement.</p><button class=sm onclick="$(\'dlg\').close()">Fermer</button>';return}
-$('dlg').innerHTML=`<h3>📅 Résumé ${E(d.label)}</h3><div class=tags><span class=tag>📚 ${d.total} fiches</span><span class=tag>🔥 ${d.by_severity.CRITIQUE||0} critiques</span><span class=tag>⚠️ ${d.by_severity['ÉLEVÉE']||0} élevées</span><span class="tag kev">🚨 ${d.kev} exploitées</span></div>
-<p>${E(d.text)}</p>${d.note?`<p class=mu>${E(d.note)}</p>`:''}
-${d.top_cats.length?`<div class=tags>${d.top_cats.map(c=>`<span class=tag>${cat(c[0])[0]} ${E(c[0])} · ${c[1]}</span>`).join('')}</div>`:''}
-${d.top.length?'<h3 style="font-size:14px;margin-top:16px">Les plus sévères</h3>'+d.top.slice(0,6).map(x=>`<div class=al><span class=cve>${E(x.cve)}</span> · ${E(x.severity)} · CVSS ${x.cvss??'n/c'} — ${E((x.title||'').slice(0,80))}</div>`).join(''):''}
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">${d.ai||!d.total?'':`<button class=go onclick="digest('${p}',true)">🤖 Rédiger avec l'IA</button>`}<button class=sm onclick="mail('${p}',${d.ai?1:0},this)">📨 M'envoyer le résumé</button><button class=sm onclick="$('dlg').close()">Fermer</button></div>`}
+const XB=`<button class=x onclick="$('dlg').close()" aria-label="Fermer">✕</button>`,PE={day:'📅',week:'🗓️',month:'📆'};
+async function digest(p,ai){$('dlg').innerHTML=XB+'<div class=db><p>⏳ Préparation du résumé…</p></div>';if(!$('dlg').open)$('dlg').showModal();
+let d;try{const r=await fetch(`/api/digest?period=${p}&ai=${ai?1:0}`);d=await r.json();if(!r.ok||d.error)throw 0}catch(e){$('dlg').innerHTML=XB+'<div class=db><h3>⚠️ Erreur de chargement</h3><p class=mu>Le serveur ne répond pas. Réessayez dans un instant.</p></div>';return}
+const st=[['📚','Fiches',d.total,'#6ea8ff'],['🔥','Critiques',d.by_severity.CRITIQUE||0,'#ff4d6d'],['⚠️','Élevées',d.by_severity['ÉLEVÉE']||0,'#ff9f43'],['🚨','Exploitées',d.kev,'#ff6b86']];
+$('dlg').innerHTML=XB+`<div class=db><h3>${PE[p]||'📅'} Résumé ${E(d.label)}</h3>
+<div class=stats4>${st.map(x=>`<div class=st style="--c:${x[3]}"><b>${x[2]}</b><span>${x[0]} ${x[1]}</span></div>`).join('')}</div>
+<div class=box>${E(d.text)}</div>${d.note?`<p class=mu>${E(d.note)}</p>`:''}
+${d.top_cats.length?`<h4>Catégories les plus touchées</h4><div class=tags>${d.top_cats.map(c=>`<span class=tag>${cat(c[0])[0]} ${E(c[0])} · ${c[1]}</span>`).join('')}</div>`:''}
+${d.top.length?'<h4>Les plus sévères</h4>'+d.top.slice(0,6).map(x=>{const s=SEV[x.severity]||SEV.INFORMATION;return `<div class=rw style="--s:${s.c}"><span class=badge>${s.e}</span><div><span class=cve>${E(x.cve)}</span>${x.kev?' <span class="tag kev">KEV</span>':''}<div class=t>${E((x.title||'').slice(0,90))}</div></div><span class=sc>${x.cvss??'n/c'}</span></div>`}).join(''):''}
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px">${d.ai||!d.total?'':`<button class=go onclick="digest('${p}',true)">🤖 Rédiger avec l'IA</button>`}<button class=sm onclick="mail('${p}',${d.ai?1:0},this)">📨 M'envoyer le résumé</button></div></div>`}
+
 async function mail(p,a,b){b.textContent='⏳ Envoi…';const ac=new AbortController(),t=setTimeout(()=>ac.abort(),40000);let m;
 try{const r=await fetch(`/api/digest/email?period=${p}&ai=${a}`,{method:'POST',signal:ac.signal});
 try{m=(await r.json()).message||('Erreur '+r.status)}catch(e){m='Réponse inattendue (HTTP '+r.status+') : mettez à jour app.py sur GitHub.'}}

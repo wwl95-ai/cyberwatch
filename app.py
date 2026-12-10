@@ -29,7 +29,10 @@ def index(): return send_file("index.html")
 @app.get("/api/vulns")
 def vulns():
     q, sql, p = request.args, "SELECT * FROM vulns WHERE 1=1", []
-    if q.get("q"): sql += " AND (cve LIKE ? OR title LIKE ? OR vendor LIKE ? OR product LIKE ?)"; p += [f"%{q['q']}%"] * 4
+    for w in q.get("q", "").split()[:6]:   # chaque mot doit apparaître quelque part dans la fiche
+        w = w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        sql += " AND (" + " OR ".join(f"{col} LIKE ? ESCAPE '\\'" for col in ("cve", "title", "vendor", "product", "description", "categories")) + ")"
+        p += [f"%{w}%"] * 6
     if q.get("severity"): sql += " AND severity=?"; p.append(q["severity"])
     if q.get("category"): sql += " AND categories LIKE ?"; p.append(f"%{q['category']}%")
     if q.get("kev") == "1": sql += " AND kev=1"
@@ -69,10 +72,10 @@ def digest_email():
     _lastmail[0] = time.time()
     d = collector.digest(p, ai=request.args.get("ai") == "1")
     lines = [d["text"], ""] + [f"- {x['cve']} [{x['severity']}] CVSS {x['cvss'] if x['cvss'] is not None else 'n/c'} : {(x['title'] or '')[:100]}" for x in d["top"]]
-    res = collector.send_notify(f"CyberWatch - Résumé {d['label']}", "\n".join(lines))
+    res = collector.send_notify(f"CyberWatch - Résumé {d['label']}", "\n".join(lines), html=collector.digest_html(d))
     return jsonify(ok=res == "ok", message="Résumé envoyé ✅" if res == "ok" else res)
 
-VERSION = "2026-12-10c"
+VERSION = "2026-12-10d"
 
 @app.get("/api/diag")
 def diag():
