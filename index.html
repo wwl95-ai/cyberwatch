@@ -68,7 +68,7 @@ a{color:var(--ac)}.sm{background:#ffffff10;border:1px solid var(--line);border-r
 <div class="bar"><input id="q" placeholder="🔎 Rechercher une CVE, un éditeur, un logiciel…" oninput="clearTimeout(T);T=setTimeout(load,300)"></div>
 <div class="bar" id="chips"></div>
 <div class="grid list" id="list"></div></div>
-<dialog id="dlg"></dialog>
+<div class=sub id=ver style="text-align:center;margin:30px 0"></div><dialog id="dlg"></dialog>
 <script>
 const $=i=>document.getElementById(i),T0=0;let T,V=[],S={cat:'',sev:'',kev:false};
 const E=t=>{const d=document.createElement('div');d.textContent=t??'';return d.innerHTML};
@@ -117,4 +117,5 @@ async function ai(c,b){b.textContent='⏳ Analyse…';let e='';try{e=(await (awa
 await load();$('dlg').close();const j=V.findIndex(v=>v.cve===c);if(j>=0)openV(j,e)}
 async function collect(){const b=$('gobtn');b.textContent='⏳ Collecte en cours…';try{await fetch('/api/collect',{method:'POST'})}catch(e){}b.textContent='⚡ Collecter maintenant';cats();stats();load()}
 chips();cats();stats();load();
+fetch('/api/diag').then(r=>r.json()).then(d=>{$('ver').textContent='Version '+d.version}).catch(()=>{});
 </script></body></html>

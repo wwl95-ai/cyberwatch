@@ -16,6 +16,7 @@ def run_collect():
         return collector.collect()
 
 def loop():
+    time.sleep(30)  # laisse le site démarrer avant la 1re collecte
     while True:
         logging.info("Collecte : %s", run_collect())
         time.sleep(int(os.environ.get("COLLECT_INTERVAL", 3600)))
@@ -70,6 +71,22 @@ def digest_email():
     lines = [d["text"], ""] + [f"- {x['cve']} [{x['severity']}] CVSS {x['cvss'] if x['cvss'] is not None else 'n/c'} : {(x['title'] or '')[:100]}" for x in d["top"]]
     res = collector.send_notify(f"CyberWatch - Résumé {d['label']}", "\n".join(lines))
     return jsonify(ok=res == "ok", message="Résumé envoyé ✅" if res == "ok" else res)
+
+VERSION = "2026-12-10c"
+
+@app.get("/api/diag")
+def diag():
+    e = os.environ.get
+    return jsonify(version=VERSION, discord=bool(e("DISCORD_WEBHOOK_URL")), brevo=bool(e("BREVO_API_KEY")),
+                   brevo_sender=bool(e("BREVO_SENDER")), resend=bool(e("RESEND_API_KEY")), mail_to=bool(e("MAIL_TO")),
+                   openai=bool(e("OPENAI_API_KEY")))
+
+@app.get("/api/test-send")
+def test_send():
+    if time.time() - _lastmail[0] < 60: return jsonify(ok=False, message="Patientez 1 minute entre deux envois."), 429
+    _lastmail[0] = time.time()
+    res = collector.send_notify("CyberWatch - test", "Ceci est un message de test.")
+    return jsonify(ok=res == "ok", message="Envoyé ✅" if res == "ok" else res)
 
 @app.post("/api/collect")
 def collect_now(): return jsonify(run_collect())
