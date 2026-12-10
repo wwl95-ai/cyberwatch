@@ -1,33 +1,114 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CYBERWATCH INTELLIGENCE</title><style>
-:root{--bg:#0d0f13;--card:#171a21;--tx:#e6e8ec;--mu:#8b93a3;--CRITIQUE:#ef4444;--ÉLEVÉE:#f97316;--MOYENNE:#eab308;--FAIBLE:#3b82f6;--INFORMATION:#64748b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif;padding:16px;max-width:1100px;margin:auto}
-h1{letter-spacing:2px;font-size:20px}.row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.kpi,.card{background:var(--card);border-radius:10px;padding:12px 16px}.kpi{flex:1;min-width:130px}.kpi b{display:block;font-size:26px}
-input,select,button{background:var(--card);color:var(--tx);border:1px solid #2a2f3a;border-radius:6px;padding:8px}
-.badge{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700;color:#000}.card{margin-bottom:10px}
-.mu{color:var(--mu);font-size:13px}.bar{height:10px;border-radius:5px;margin:4px 0}a{color:#60a5fa}</style></head><body>
-<h1>CYBERWATCH INTELLIGENCE</h1><div class="row" id="kpis"></div>
-<div class="row"><div class="card" style="flex:1" id="sev"></div><div class="card" style="flex:1" id="alerts"></div></div>
-<div class="row"><input id="q" placeholder="CVE, éditeur, logiciel…"><select id="s"><option value="">Criticité</option>
-<option>CRITIQUE</option><option>ÉLEVÉE</option><option>MOYENNE</option><option>FAIBLE</option><option>INFORMATION</option></select>
-<select id="c"><option value="">Catégorie</option><option>Web / AppSec</option><option>Réseaux / Infra</option><option>Cloud / DevSecOps</option>
-<option>Systèmes / Admins</option><option>IoT / OT</option><option>IA Security</option><option>Malware / Ransomware</option></select>
-<label><input type="checkbox" id="k"> Exploitation active (KEV)</label><button onclick="load()">Filtrer</button><button onclick="collect()">Collecter</button></div>
-<div id="list"></div><script>
-const $=i=>document.getElementById(i),col=s=>`var(--${s})`;
-const E=t=>{const d=document.createElement('div');d.textContent=t??'';return d.innerHTML}; // données externes = non fiables
+<title>CYBERWATCH INTELLIGENCE</title>
+<style>
+:root{--bg:#0b0d12;--card:#141821;--line:#232a38;--tx:#eef1f6;--mu:#8a94a8;--ac:#6ea8ff}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(900px 500px at 8% -10%,#1d2f5a66,transparent),radial-gradient(800px 500px at 100% 0,#52204a44,transparent),var(--bg);color:var(--tx);font:15px/1.5 -apple-system,"Segoe UI",Inter,system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:1180px;margin:auto;padding:28px 18px 70px}
+.hero{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:26px}
+.logo{display:flex;align-items:center;gap:14px}
+.logo i{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px;font-style:normal;background:linear-gradient(135deg,#6ea8ff,#b36bff);box-shadow:0 0 32px #6ea8ff55;animation:pulse 3s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 52px #b36bff88}}
+h1{font-size:24px;letter-spacing:3px;font-weight:800}h1 span{background:linear-gradient(90deg,#6ea8ff,#ff7ad9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mu);font-size:13px}
+button{font:inherit;cursor:pointer;color:var(--tx)}
+.go{background:linear-gradient(135deg,#6ea8ff,#b36bff);border:0;border-radius:99px;padding:10px 22px;font-weight:700;box-shadow:0 6px 24px #6ea8ff44;transition:.2s}
+.go:hover{transform:translateY(-2px)}
+h2{font-size:15px;color:var(--mu);font-weight:600;letter-spacing:1.5px;text-transform:uppercase;margin:30px 0 12px}
+.grid{display:grid;gap:14px}.kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:flex;gap:14px;align-items:center}
+.kpi .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:color-mix(in srgb,var(--k) 18%,transparent)}
+.kpi b{display:block;font-size:30px;line-height:1.1}.kpi span{color:var(--mu);font-size:13px}
+.cats{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;text-align:left;transition:.2s;position:relative;overflow:hidden}
+.tile:hover{transform:translateY(-4px);border-color:var(--h)}
+.tile.on{border-color:var(--h);box-shadow:0 0 0 1px var(--h),0 10px 30px color-mix(in srgb,var(--h) 25%,transparent)}
+.tile .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:22px;margin-bottom:10px;background:color-mix(in srgb,var(--h) 20%,transparent)}
+.tile b{display:block;font-size:14px}.tile span{color:var(--mu);font-size:12px}
+.two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
+.dn{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.donut{width:140px;height:140px;border-radius:50%;display:grid;place-items:center;flex:none}
+.donut>div{width:98px;height:98px;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center}
+.donut b{font-size:26px}.donut span{font-size:11px;color:var(--mu)}
+.lg div{display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0}.lg i{width:11px;height:11px;border-radius:4px}
+.al{font-size:13px;color:var(--mu);padding:8px 0;border-bottom:1px dashed var(--line)}.al:last-child{border:0}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0 16px}
+.bar input{flex:1;min-width:200px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:11px 18px;color:var(--tx);font:inherit;outline:none}
+.bar input:focus{border-color:var(--ac)}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:7px 14px;font-size:13px;transition:.15s}
+.chip.on{background:var(--ac);color:#06101f;border-color:var(--ac);font-weight:700}
+.list{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.vc{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--s);border-radius:20px;padding:18px;cursor:pointer;transition:.2s;display:flex;flex-direction:column;gap:10px;animation:in .4s both}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.vc:hover{transform:translateY(-4px);box-shadow:0 14px 36px #0007}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.badge{background:color-mix(in srgb,var(--s) 20%,transparent);color:var(--s);border-radius:99px;padding:3px 11px;font-size:12px;font-weight:800}
+.ring{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:conic-gradient(var(--s) calc(var(--p)*1%),var(--line) 0)}
+.ring span{width:36px;height:36px;border-radius:50%;background:var(--card);display:grid;place-items:center}
+.vc h3{font-size:15px;line-height:1.35}.cve{font-family:ui-monospace,Menlo,monospace;color:var(--ac);font-size:13px}
+.mu{color:var(--mu);font-size:12.5px}.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:11.5px;padding:2px 9px;border-radius:99px;background:#ffffff0d;color:var(--mu)}
+.kev{background:#ff4d6d22;color:#ff6b86;font-weight:700}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:24px;padding:26px;max-width:680px;width:92%;box-shadow:0 30px 90px #000a}
+dialog::backdrop{background:#000a;backdrop-filter:blur(4px)}
+dialog h3{margin:10px 0}dialog p{margin:10px 0;white-space:pre-wrap}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.row2 div{background:#ffffff08;border-radius:12px;padding:9px 12px;font-size:13px}.row2 small{display:block;color:var(--mu)}
+a{color:var(--ac)}.sm{background:#ffffff10;border:1px solid var(--line);border-radius:99px;padding:8px 16px}
+.empty{grid-column:1/-1;text-align:center;padding:50px 10px;color:var(--mu)}
+@media(max-width:560px){.row2{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<header class="hero"><div class="logo"><i>🛰️</i><div><h1>CYBER<span>WATCH</span></h1><div class="sub">Veille mondiale en cybersécurité · sources officielles</div></div></div>
+<button class="go" id="gobtn" onclick="collect()">⚡ Collecter maintenant</button></header>
+<div class="bar" style="justify-content:center;margin-bottom:20px"><button class="go" onclick="digest('day')">📅 Résumé du jour</button><button class="go" onclick="digest('week')">🗓️ Résumé de la semaine</button><button class="go" onclick="digest('month')">📆 Résumé du mois</button></div>
+<div class="grid kpis" id="kpis"></div>
+<h2>Catégories métiers</h2><div class="grid cats" id="cats"></div>
+<h2>Vue d'ensemble</h2><div class="grid two"><div class="panel" id="sev"></div><div class="panel" id="alerts"></div></div>
+<h2>Vulnérabilités</h2>
+<div class="bar"><input id="q" placeholder="🔎 Rechercher une CVE, un éditeur, un logiciel…" oninput="clearTimeout(T);T=setTimeout(load,300)"></div>
+<div class="bar" id="chips"></div>
+<div class="grid list" id="list"></div></div>
+<dialog id="dlg"></dialog>
+<script>
+const $=i=>document.getElementById(i),T0=0;let T,V=[],S={cat:'',sev:'',kev:false};
+const E=t=>{const d=document.createElement('div');d.textContent=t??'';return d.innerHTML};
+const SEV={CRITIQUE:{c:'#ff4d6d',e:'🔥'},'ÉLEVÉE':{c:'#ff9f43',e:'⚠️'},MOYENNE:{c:'#feca57',e:'🟡'},FAIBLE:{c:'#4dabf7',e:'🔵'},INFORMATION:{c:'#94a3b8',e:'ℹ️'}};
+const CAT={'SOC / Sécurité informatique':['🛡️',210],'Pentest / Ethical Hacking':['🕵️',330],'Web / AppSec':['🌐',190],'Réseaux / Infra':['📡',260],'Cloud / DevSecOps':['☁️',200],'Systèmes / Admins':['🖥️',150],'IoT / OT':['🏭',35],'IA Security':['🤖',280],'Threat Intelligence':['🎯',0],'RGPD / Données':['🔐',50],'Bug Bounty':['🐞',100],'Malware / Ransomware':['🦠',350],'Général':['📰',220]};
+const cat=n=>CAT[n]||CAT['Général'];
+const hue=n=>`hsl(${cat(n)[1]} 85% 65%)`;
+function donut(bs,t){const o=Object.keys(SEV);let a=0,g=[];o.forEach(k=>{const p=(bs[k]||0)/(t||1)*100;if(p){g.push(`${SEV[k].c} ${a}% ${a+p}%`);a+=p}});
+return `<div class="dn"><div class="donut" style="background:conic-gradient(${g.join(',')||'#232a38 0 100%'})"><div><b>${t}</b><span>fiches</span></div></div><div class="lg">${o.map(k=>`<div><i style="background:${SEV[k].c}"></i>${k} · <b>${bs[k]||0}</b></div>`).join('')}</div></div>`}
 async function stats(){const d=await (await fetch('/api/stats')).json();
-$('kpis').innerHTML=[['Total',d.total],['Nouvelles (aujourd\'hui)',d.today],['Critiques',d.critical],['Exploitées (KEV)',d.kev]].map(x=>`<div class=kpi><span class=mu>${x[0]}</span><b>${x[1]}</b></div>`).join('');
-const m=Math.max(1,...Object.values(d.by_severity));
-$('sev').innerHTML='<b>Par criticité</b>'+Object.entries(d.by_severity).map(([k,v])=>`<div class=mu>${E(k)} (${v})</div><div class=bar style="width:${v/m*100}%;background:${col(k)}"></div>`).join('');
-$('alerts').innerHTML='<b>Alertes récentes</b>'+d.alerts.map(a=>`<div class=mu>${E(a.message)}</div>`).join('')}
-async function load(){const p=new URLSearchParams({q:$('q').value,severity:$('s').value,category:$('c').value,kev:$('k').checked?1:0});
-const v=await (await fetch('/api/vulns?'+p)).json();
-$('list').innerHTML=v.map(x=>`<div class=card><span class=badge style="background:${col(x.severity)}">${E(x.severity)}</span>
-<b>${E(x.cve)}</b> — ${E(x.title)} ${x.kev?'🔥 <b>Exploitation active confirmée (CISA KEV)</b>':''}
-<div class=mu>${E(x.vendor)} ${E(x.product)} · CVSS ${x.cvss??'n/c'} · ${E(x.published)} · ${E(x.categories)}</div>
-<p style="white-space:pre-wrap">${E(x.summary)}</p>${(x.summary||'').startsWith('[IA]')?'':`<button onclick="ai('${E(x.cve)}',this)">Résumé IA</button> `}<a href="${E(x.url)}" target=_blank rel="noopener noreferrer">Source : ${E(x.source)}</a></div>`).join('')||'<p class=mu>Aucune donnée : cliquez sur Collecter.</p>'}
-async function ai(c,b){b.textContent='Analyse…';await fetch('/api/summarize/'+encodeURIComponent(c),{method:'POST'});load()}
-async function collect(){await fetch('/api/collect',{method:'POST'});stats();load()}
-stats();load();</script></body></html>
+$('kpis').innerHTML=[['📚','Vulnérabilités',d.total,'#6ea8ff'],['✨','Nouvelles aujourd\'hui',d.today,'#5eead4'],['🔥','Critiques',d.critical,'#ff4d6d'],['🚨','Exploitées (CISA KEV)',d.kev,'#ff9f43']].map(x=>`<div class=kpi style="--k:${x[3]}"><div class=ic>${x[0]}</div><div><b>${x[2]}</b><span>${x[1]}</span></div></div>`).join('');
+$('sev').innerHTML='<div class=mu style="margin-bottom:12px">Répartition par criticité</div>'+donut(d.by_severity,d.total);
+$('alerts').innerHTML='<div class=mu style="margin-bottom:8px">🔔 Alertes récentes</div>'+(d.alerts.map(a=>`<div class=al>${E(a.message)}</div>`).join('')||'<div class=al>Aucune alerte pour le moment.</div>')}
+async function cats(){let d;try{d=await (await fetch('/api/categories')).json();if(!Array.isArray(d))throw 0}catch(e){d=Object.keys(CAT).map(n=>({name:n,count:null}))}
+$('cats').innerHTML=d.map(x=>`<button class="tile ${S.cat===x.name?'on':''}" style="--h:${hue(x.name)}" data-n="${E(x.name)}" onclick="pick(this.dataset.n)"><div class=ic>${cat(x.name)[0]}</div><b>${E(x.name)}</b><span>${x.count==null?'Voir les fiches':x.count+' fiche'+(x.count>1?'s':'')}</span></button>`).join('')}
+function chips(){const L=[['','Toutes'],...Object.keys(SEV).map(k=>[k,SEV[k].e+' '+k])];
+$('chips').innerHTML=L.map(([k,l])=>`<button class="chip ${S.sev===k&&!S.kev?'on':''}" onclick="S.sev='${k}';S.kev=false;chips();load()">${l}</button>`).join('')+`<button class="chip ${S.kev?'on':''}" onclick="S.kev=!S.kev;chips();load()">🚨 Exploitées</button>`}
+function pick(n){S.cat=S.cat===n?'':n;cats();load();$('list').scrollIntoView({behavior:'smooth',block:'start'})}
+async function load(){const p=new URLSearchParams({q:$('q').value,severity:S.sev,category:S.cat,kev:S.kev?1:0});
+V=await (await fetch('/api/vulns?'+p)).json();
+$('list').innerHTML=V.map((x,i)=>{const s=SEV[x.severity]||SEV.INFORMATION,cs=(x.categories||'Général').split(',').map(t=>t.trim());
+return `<article class=vc style="--s:${s.c};animation-delay:${Math.min(i,12)*40}ms" onclick="openV(${i})"><div class=top><span class=badge>${s.e} ${E(x.severity)}</span><div class=ring style="--p:${(x.cvss||0)*10}"><span>${x.cvss??'–'}</span></div></div>
+<div class=cve>${E(x.cve)}</div><h3>${E((x.title||'').slice(0,110))}</h3><div class=mu>${E(x.vendor)} ${E(x.product)} · ${E((x.published||'').slice(0,10))}</div>
+<div class=tags>${x.kev?'<span class="tag kev">🚨 Exploitation active</span>':''}${cs.slice(0,2).map(c=>`<span class=tag>${cat(c)[0]} ${E(c)}</span>`).join('')}</div></article>`}).join('')
+||'<div class=empty><div style="font-size:54px">📡</div><p>Aucune fiche ici pour le moment.<br>Cliquez sur « Collecter maintenant » ou changez de filtre.</p></div>'}
+function openV(i){const x=V[i],s=SEV[x.severity]||SEV.INFORMATION,ia=(x.summary||'').startsWith('[IA]');
+$('dlg').innerHTML=`<div style="--s:${s.c}"><span class=badge style="background:${s.c}22;color:${s.c}">${s.e} ${E(x.severity)}</span> ${x.kev?'<span class="tag kev">🚨 Exploitation active confirmée (CISA KEV)</span>':''}
+<h3>${E(x.title)}</h3><div class=cve>${E(x.cve)}</div>
+<div class=row2><div><small>Éditeur / produit</small>${E(x.vendor)} ${E(x.product)}</div><div><small>Score CVSS</small>${x.cvss??'non communiqué'}</div><div><small>Publiée</small>${E((x.published||'').slice(0,10))}</div><div><small>Mise à jour</small>${E((x.updated||'').slice(0,10))}</div></div>
+<p>${E(x.summary)}</p>${x.action?`<p class=mu><b>Action recommandée :</b> ${E(x.action)}</p>`:''}
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">${ia?'':`<button class=go onclick="ai('${E(x.cve)}',this)">🤖 Résumé IA</button>`}<a class=sm href="${E(x.url)}" target=_blank rel="noopener noreferrer">Source : ${E(x.source)} ↗</a><button class=sm onclick="$('dlg').close()">Fermer</button></div></div>`;$('dlg').showModal()}
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
+async function digest(p,ai){$('dlg').innerHTML='<p>⏳ Préparation du résumé…</p>';if(!$('dlg').open)$('dlg').showModal();
+let d;try{d=await (await fetch(`/api/digest?period=${p}&ai=${ai?1:0}`)).json()}catch(e){$('dlg').innerHTML='<p>Erreur de chargement.</p><button class=sm onclick="$(\'dlg\').close()">Fermer</button>';return}
+$('dlg').innerHTML=`<h3>📅 Résumé ${E(d.label)}</h3><div class=tags><span class=tag>📚 ${d.total} fiches</span><span class=tag>🔥 ${d.by_severity.CRITIQUE||0} critiques</span><span class=tag>⚠️ ${d.by_severity['ÉLEVÉE']||0} élevées</span><span class="tag kev">🚨 ${d.kev} exploitées</span></div>
+<p>${E(d.text)}</p>${d.note?`<p class=mu>${E(d.note)}</p>`:''}
+${d.top_cats.length?`<div class=tags>${d.top_cats.map(c=>`<span class=tag>${cat(c[0])[0]} ${E(c[0])} · ${c[1]}</span>`).join('')}</div>`:''}
+${d.top.length?'<h3 style="font-size:14px;margin-top:16px">Les plus sévères</h3>'+d.top.slice(0,6).map(x=>`<div class=al><span class=cve>${E(x.cve)}</span> · ${E(x.severity)} · CVSS ${x.cvss??'n/c'} — ${E((x.title||'').slice(0,80))}</div>`).join(''):''}
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">${d.ai||!d.total?'':`<button class=go onclick="digest('${p}',true)">🤖 Rédiger avec l'IA</button>`}<button class=sm onclick="$('dlg').close()">Fermer</button></div>`}
+async function ai(c,b){b.textContent='⏳ Analyse…';await fetch('/api/summarize/'+encodeURIComponent(c),{method:'POST'});const k=V.findIndex(v=>v.cve===c);await load();$('dlg').close();const j=V.findIndex(v=>v.cve===c);if(j>=0)openV(j)}
+async function collect(){const b=$('gobtn');b.textContent='⏳ Collecte en cours…';try{await fetch('/api/collect',{method:'POST'})}catch(e){}b.textContent='⚡ Collecter maintenant';cats();stats();load()}
+chips();cats();stats();load();
+</script></body></html>

@@ -45,6 +45,19 @@ def stats():
             by_severity={r[0]: r[1] for r in c.execute("SELECT severity, COUNT(*) FROM vulns GROUP BY 1")},
             alerts=[dict(r) for r in c.execute("SELECT * FROM alerts ORDER BY id DESC LIMIT 15")])
 
+@app.get("/api/categories")
+def categories():
+    with collector.db() as c:
+        rows = [r[0] or "" for r in c.execute("SELECT categories FROM vulns")]
+    names = list(collector.CATS) + ["Général"]
+    return jsonify([{"name": n, "count": sum(n in [x.strip() for x in r.split(",")] for r in rows)} for n in names])
+
+@app.get("/api/digest")
+def digest():
+    p = request.args.get("period", "day")
+    if p not in collector.LABELS: return jsonify(error="période invalide"), 400
+    return jsonify(collector.digest(p, ai=request.args.get("ai") == "1"))
+
 @app.post("/api/collect")
 def collect_now(): return jsonify(run_collect())
 
