@@ -77,7 +77,7 @@ a{color:var(--ac)}.sm{background:#ffffff10;border:1px solid var(--line);border-r
 <button class="go" id="gobtn" onclick="collect()">⚡ Collecter maintenant</button></header>
 <div class="bar" style="justify-content:center;margin-bottom:20px"><button class="go" onclick="digest('day')">📅 Résumé du jour</button><button class="go" onclick="digest('week')">🗓️ Résumé de la semaine</button><button class="go" onclick="digest('month')">📆 Résumé du mois</button></div>
 <div class="grid kpis" id="kpis"></div>
-<h2>Catégories métiers</h2><div class="grid cats" id="cats"></div>
+<h2>Catégories métiers</h2><div class="grid cats" id="cats"></div><div class="bar" id="catbar" style="margin:12px 0 0"></div>
 <h2>Vue d'ensemble</h2><div class="grid two"><div class="panel" id="sev"></div><div class="panel" id="alerts"></div></div>
 <h2>Vulnérabilités</h2>
 <div class="bar"><div class="sbox"><input id="q" type="text" autocomplete="off" placeholder="🔎 Rechercher une CVE, un éditeur, un logiciel…"><button class="qx" id="qx" hidden onclick="clearQ()" aria-label="Effacer">✕</button></div><span class="mu" id="cnt"></span></div>
@@ -85,7 +85,7 @@ a{color:var(--ac)}.sm{background:#ffffff10;border:1px solid var(--line);border-r
 <div class="grid list" id="list"></div></div>
 <div class=sub id=ver style="text-align:center;margin:30px 0"></div><dialog id="dlg"></dialog>
 <script>
-const $=i=>document.getElementById(i),T0=0;let T,V=[],S={cat:'',sev:'',kev:false};
+const $=i=>document.getElementById(i),T0=0;let T,V=[],S={cats:[],sev:'',kev:false};
 const E=t=>{const d=document.createElement('div');d.textContent=t??'';return d.innerHTML};
 const SEV={CRITIQUE:{c:'#ff4d6d',e:'🔥'},'ÉLEVÉE':{c:'#ff9f43',e:'⚠️'},MOYENNE:{c:'#feca57',e:'🟡'},FAIBLE:{c:'#4dabf7',e:'🔵'},INFORMATION:{c:'#94a3b8',e:'ℹ️'}};
 const CAT={'SOC / Sécurité informatique':['🛡️',210],'Pentest / Ethical Hacking':['🕵️',330],'Web / AppSec':['🌐',190],'Réseaux / Infra':['📡',260],'Cloud / DevSecOps':['☁️',200],'Systèmes / Admins':['🖥️',150],'IoT / OT':['🏭',35],'IA Security':['🤖',280],'Threat Intelligence':['🎯',0],'RGPD / Données':['🔐',50],'Bug Bounty':['🐞',100],'Malware / Ransomware':['🦠',350],'Général':['📰',220]};
@@ -98,13 +98,14 @@ $('kpis').innerHTML=[['📚','Vulnérabilités',d.total,'#6ea8ff'],['✨','Nouve
 $('sev').innerHTML='<div class=mu style="margin-bottom:12px">Répartition par criticité</div>'+donut(d.by_severity,d.total);
 $('alerts').innerHTML='<div class=mu style="margin-bottom:8px">🔔 Alertes récentes</div>'+(d.alerts.map(a=>`<div class=al>${E(a.message)}</div>`).join('')||'<div class=al>Aucune alerte pour le moment.</div>')}
 async function cats(){let d;try{d=await (await fetch('/api/categories')).json();if(!Array.isArray(d))throw 0}catch(e){d=Object.keys(CAT).map(n=>({name:n,count:null}))}
-$('cats').innerHTML=d.map(x=>`<button class="tile ${S.cat===x.name?'on':''}" style="--h:${hue(x.name)}" data-n="${E(x.name)}" onclick="pick(this.dataset.n)"><div class=ic>${cat(x.name)[0]}</div><b>${E(x.name)}</b><span>${x.count==null?'Voir les fiches':x.count+' fiche'+(x.count>1?'s':'')}</span></button>`).join('')}
+$('cats').innerHTML=d.map(x=>`<button class="tile ${S.cats.includes(x.name)?'on':''}" style="--h:${hue(x.name)}" data-n="${E(x.name)}" onclick="pick(this.dataset.n)"><div class=ic>${cat(x.name)[0]}</div><b>${E(x.name)}</b><span>${x.count==null?'Voir les fiches':x.count+' fiche'+(x.count>1?'s':'')}</span></button>`).join('');catbar()}
 function chips(){const L=[['','Toutes'],...Object.keys(SEV).map(k=>[k,SEV[k].e+' '+k])];
 $('chips').innerHTML=L.map(([k,l])=>`<button class="chip ${S.sev===k&&!S.kev?'on':''}" onclick="S.sev='${k}';S.kev=false;chips();load()">${l}</button>`).join('')+`<button class="chip ${S.kev?'on':''}" onclick="S.kev=!S.kev;chips();load()">🚨 Exploitées</button>`}
-function pick(n){S.cat=S.cat===n?'':n;cats();load();$('list').scrollIntoView({behavior:'smooth',block:'start'})}
+function pick(n){const i=S.cats.indexOf(n);i<0?S.cats.push(n):S.cats.splice(i,1);cats();load()}
+function catbar(){const n=S.cats.length;$('catbar').innerHTML=n?`<span class=mu>✅ ${n} catégorie${n>1?'s':''} : ${S.cats.map(c=>cat(c)[0]+' '+E(c)).join(' · ')}</span> <button class=sm onclick="S.cats=[];cats();load()">✕ Tout effacer</button>`:'<span class=mu>💡 Cliquez sur une ou plusieurs catégories pour filtrer.</span>'}
 let AC;
 async function load(){if(AC)AC.abort();const my=AC=new AbortController();
-const p=new URLSearchParams({q:$('q').value.trim(),severity:S.sev,category:S.cat,kev:S.kev?1:0});$('cnt').textContent='⏳ Recherche…';
+const p=new URLSearchParams({q:$('q').value.trim(),severity:S.sev,kev:S.kev?1:0});S.cats.forEach(c=>p.append('category',c));$('cnt').textContent='⏳ Recherche…';
 let r;try{const res=await fetch('/api/vulns?'+p,{signal:my.signal});if(!res.ok)throw new Error('HTTP '+res.status);r=await res.json();if(!Array.isArray(r))throw new Error('réponse invalide')}
 catch(e){if(e.name==='AbortError')return;$('cnt').textContent='';$('list').innerHTML='<div class=empty><div style="font-size:54px">😴</div><p>Le serveur ne répond pas (il se réveille peut-être).<br>Patientez quelques secondes puis réessayez.</p><button class=go onclick="load()">🔄 Réessayer</button></div>';return}
 V=r;$('cnt').textContent=V.length+' résultat'+(V.length>1?'s':'')+(V.length>=200?' (200 max)':'');
@@ -112,9 +113,9 @@ $('list').innerHTML=V.map((x,i)=>{const s=SEV[x.severity]||SEV.INFORMATION,cs=(x
 return `<article class=vc style="--s:${s.c};animation-delay:${Math.min(i,12)*40}ms" onclick="openV(${i})"><div class=top><span class=badge>${s.e} ${E(x.severity)}</span><div class=ring style="--p:${(x.cvss||0)*10}"><span>${x.cvss??'–'}</span></div></div>
 <div class=cve>${E(x.cve)}</div><h3>${E((x.title||'').slice(0,110))}</h3><div class=mu>${E(x.vendor)} ${E(x.product)} · ${E((x.published||'').slice(0,10))}</div>
 <div class=tags>${x.kev?'<span class="tag kev">🚨 Exploitation active</span>':''}${cs.slice(0,2).map(c=>`<span class=tag>${cat(c)[0]} ${E(c)}</span>`).join('')}</div></article>`}).join('')
-||`<div class=empty><div style="font-size:54px">📡</div><p>${($('q').value.trim()||S.cat||S.sev||S.kev)?'Aucun résultat avec ces filtres.':'Aucune fiche pour le moment.<br>Cliquez sur « Collecter maintenant ».'}</p>${($('q').value.trim()||S.cat||S.sev||S.kev)?'<button class=go onclick="resetF()">↺ Réinitialiser les filtres</button>':''}</div>`}
+||`<div class=empty><div style="font-size:54px">📡</div><p>${($('q').value.trim()||S.cats.length||S.sev||S.kev)?'Aucun résultat avec ces filtres.':'Aucune fiche pour le moment.<br>Cliquez sur « Collecter maintenant ».'}</p>${($('q').value.trim()||S.cats.length||S.sev||S.kev)?'<button class=go onclick="resetF()">↺ Réinitialiser les filtres</button>':''}</div>`}
 function clearQ(){$('q').value='';$('qx').hidden=true;load();$('q').focus()}
-function resetF(){S={cat:'',sev:'',kev:false};$('q').value='';$('qx').hidden=true;chips();cats();load()}
+function resetF(){S={cats:[],sev:'',kev:false};$('q').value='';$('qx').hidden=true;chips();cats();load()}
 $('q').addEventListener('input',()=>{$('qx').hidden=!$('q').value;clearTimeout(T);T=setTimeout(load,250)});
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(T);load()}});
 function openV(i,err){const x=V[i],s=SEV[x.severity]||SEV.INFORMATION,ia=(x.summary||'').startsWith('[IA]');

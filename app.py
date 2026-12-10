@@ -34,7 +34,8 @@ def vulns():
         sql += " AND (" + " OR ".join(f"{col} LIKE ? ESCAPE '\\'" for col in ("cve", "title", "vendor", "product", "description", "categories")) + ")"
         p += [f"%{w}%"] * 6
     if q.get("severity"): sql += " AND severity=?"; p.append(q["severity"])
-    if q.get("category"): sql += " AND categories LIKE ?"; p.append(f"%{q['category']}%")
+    cs = [c for c in q.getlist("category") if c][:13]   # plusieurs catégories : une fiche est gardée si elle est dans l'une d'elles
+    if cs: sql += " AND (" + " OR ".join("categories LIKE ?" for _ in cs) + ")"; p += [f"%{c}%" for c in cs]
     if q.get("kev") == "1": sql += " AND kev=1"
     with collector.db() as c:
         return jsonify([dict(r) for r in c.execute(sql + " ORDER BY published DESC LIMIT 200", p)])
@@ -75,7 +76,7 @@ def digest_email():
     res = collector.send_notify(f"CyberWatch - Résumé {d['label']}", "\n".join(lines), html=collector.digest_html(d))
     return jsonify(ok=res == "ok", message="Résumé envoyé ✅" if res == "ok" else res)
 
-VERSION = "2026-12-10d"
+VERSION = "2026-12-10e"
 
 @app.get("/api/diag")
 def diag():
